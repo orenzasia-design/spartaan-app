@@ -1,0 +1,1057 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SPARTAAN — SANY Parts Automation & Analytics Network</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  :root {
+    --blue: #185FA5; --blue-light: #E6F1FB; --blue-dark: #042C53;
+    --teal: #1D9E75; --teal-light: #E1F5EE;
+    --amber: #BA7517; --amber-light: #FAEEDA;
+    --red: #E24B4A; --red-light: #FCEBEB;
+    --green: #3B6D11; --green-light: #EAF3DE;
+    --gray: #888780; --gray-light: #F1EFE8;
+    --text: #1a1a1a; --text-muted: #666; --text-hint: #999;
+    --border: rgba(0,0,0,0.1); --border-md: rgba(0,0,0,0.18);
+    --bg: #f7f6f3; --card: #ffffff;
+    --radius: 10px; --radius-sm: 6px;
+    --shadow: 0 1px 3px rgba(0,0,0,0.08);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); font-size: 14px; }
+
+  /* LAYOUT */
+  .app { display: flex; min-height: 100vh; }
+  .sidebar { width: 220px; background: var(--blue-dark); color: white; padding: 0; flex-shrink: 0; display: flex; flex-direction: column; }
+  .sidebar-logo { padding: 20px 16px 16px; border-bottom: 1px solid rgba(255,255,255,0.1); }
+  .sidebar-logo .name { font-size: 18px; font-weight: 600; letter-spacing: -0.3px; }
+  .sidebar-logo .sub { font-size: 10px; opacity: 0.55; margin-top: 2px; letter-spacing: 0.05em; text-transform: uppercase; }
+  .sidebar nav { padding: 12px 8px; flex: 1; }
+  .nav-item { display: flex; align-items: center; gap: 9px; padding: 8px 10px; border-radius: var(--radius-sm); cursor: pointer; font-size: 13px; color: rgba(255,255,255,0.7); margin-bottom: 2px; transition: all 0.15s; }
+  .nav-item:hover { background: rgba(255,255,255,0.08); color: white; }
+  .nav-item.active { background: rgba(255,255,255,0.15); color: white; }
+  .nav-icon { font-size: 15px; width: 18px; text-align: center; }
+  .sidebar-bottom { padding: 12px 8px; border-top: 1px solid rgba(255,255,255,0.1); font-size: 11px; color: rgba(255,255,255,0.4); text-align: center; }
+
+  .main { flex: 1; overflow: auto; }
+  .topbar { background: var(--card); border-bottom: 1px solid var(--border); padding: 14px 24px; display: flex; align-items: center; justify-content: space-between; }
+  .topbar-title { font-size: 16px; font-weight: 500; }
+  .topbar-sub { font-size: 12px; color: var(--text-muted); margin-top: 1px; }
+  .content { padding: 24px; }
+
+  /* CARDS */
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
+  .card-title { font-size: 13px; font-weight: 500; color: var(--text-muted); margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.05em; }
+  .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 24px; }
+  .metric { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; }
+  .metric-val { font-size: 22px; font-weight: 500; margin-top: 4px; }
+  .metric-label { font-size: 12px; color: var(--text-muted); }
+
+  /* FORMS */
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+  .form-row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 14px; margin-bottom: 14px; }
+  .form-group { display: flex; flex-direction: column; gap: 5px; }
+  label { font-size: 12px; font-weight: 500; color: var(--text-muted); }
+  input, select, textarea { border: 1px solid var(--border-md); border-radius: var(--radius-sm); padding: 8px 10px; font-size: 13px; background: white; color: var(--text); outline: none; transition: border 0.15s; width: 100%; }
+  input:focus, select:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(24,95,165,0.1); }
+
+  /* BUTTONS */
+  .btn { padding: 8px 16px; border-radius: var(--radius-sm); font-size: 13px; font-weight: 500; cursor: pointer; border: 1px solid; transition: all 0.15s; display: inline-flex; align-items: center; gap: 6px; }
+  .btn-primary { background: var(--blue); color: white; border-color: var(--blue); }
+  .btn-primary:hover { background: #1451a0; }
+  .btn-secondary { background: white; color: var(--text); border-color: var(--border-md); }
+  .btn-secondary:hover { background: var(--gray-light); }
+  .btn-success { background: var(--teal); color: white; border-color: var(--teal); }
+  .btn-success:hover { background: #198860; }
+  .btn-danger { background: var(--red); color: white; border-color: var(--red); }
+  .btn-sm { padding: 5px 10px; font-size: 12px; }
+
+  /* TABLES */
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; padding: 10px 12px; background: var(--gray-light); border-bottom: 1px solid var(--border); font-weight: 500; font-size: 12px; color: var(--text-muted); white-space: nowrap; }
+  td { padding: 9px 12px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: #fafafa; }
+
+  /* BADGES */
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 20px; font-size: 11px; font-weight: 500; }
+  .badge-blue { background: var(--blue-light); color: var(--blue); }
+  .badge-green { background: var(--green-light); color: var(--green); }
+  .badge-amber { background: var(--amber-light); color: var(--amber); }
+  .badge-red { background: var(--red-light); color: var(--red); }
+  .badge-teal { background: var(--teal-light); color: var(--teal); }
+
+  /* PAGES */
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* QUOTATION SPECIFIC */
+  .pm-selector { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 12px 0; }
+  .pm-btn { border: 1.5px solid var(--border-md); border-radius: var(--radius); padding: 12px; cursor: pointer; text-align: center; transition: all 0.15s; background: white; }
+  .pm-btn:hover { border-color: var(--blue); background: var(--blue-light); }
+  .pm-btn.selected { border-color: var(--blue); background: var(--blue-light); }
+  .pm-btn .label { font-size: 13px; font-weight: 500; color: var(--text); }
+  .pm-btn .count { font-size: 11px; color: var(--text-muted); margin-top: 3px; }
+  .pm-btn .value { font-size: 12px; color: var(--blue); margin-top: 2px; font-weight: 500; }
+
+  .summary-box { background: var(--blue-dark); color: white; border-radius: var(--radius); padding: 20px; margin-top: 20px; }
+  .summary-row { display: flex; justify-content: space-between; padding: 5px 0; font-size: 13px; }
+  .summary-row.total { border-top: 1px solid rgba(255,255,255,0.2); margin-top: 8px; padding-top: 12px; font-size: 16px; font-weight: 500; }
+  .summary-margin { background: rgba(255,255,255,0.1); border-radius: var(--radius-sm); padding: 8px 12px; margin-top: 10px; font-size: 12px; }
+
+  /* STEPS */
+  .steps-bar { display: flex; align-items: center; margin-bottom: 24px; }
+  .step-item { display: flex; align-items: center; gap: 8px; }
+  .step-circle { width: 28px; height: 28px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; border: 2px solid var(--border-md); color: var(--text-muted); flex-shrink: 0; }
+  .step-circle.active { border-color: var(--blue); background: var(--blue); color: white; }
+  .step-circle.done { border-color: var(--teal); background: var(--teal); color: white; }
+  .step-label { font-size: 12px; color: var(--text-muted); }
+  .step-label.active { color: var(--blue); font-weight: 500; }
+  .step-line { height: 1px; width: 32px; background: var(--border-md); margin: 0 8px; }
+
+  /* PART FINDER */
+  .search-wrap { position: relative; }
+  .search-wrap input { padding-left: 34px; }
+  .search-icon { position: absolute; left: 10px; top: 50%; transform: translateY(-50%); color: var(--text-hint); font-size: 15px; }
+  .part-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; margin-top: 16px; }
+  .part-card { background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px; cursor: pointer; transition: all 0.15s; }
+  .part-card:hover { border-color: var(--blue); box-shadow: 0 2px 8px rgba(24,95,165,0.1); }
+  .part-card .pn { font-size: 11px; font-family: monospace; color: var(--text-muted); }
+  .part-card .pdesc { font-size: 13px; font-weight: 500; margin: 3px 0; }
+  .part-card .price { font-size: 14px; font-weight: 500; color: var(--blue); }
+  .part-card .pmeta { font-size: 11px; color: var(--text-hint); margin-top: 6px; display: flex; gap: 6px; flex-wrap: wrap; }
+
+  /* TOAST */
+  .toast { position: fixed; top: 20px; right: 20px; background: var(--text); color: white; padding: 12px 18px; border-radius: var(--radius); font-size: 13px; z-index: 1000; opacity: 0; transition: opacity 0.3s; pointer-events: none; }
+  .toast.show { opacity: 1; }
+  .toast.success { background: var(--teal); }
+  .toast.error { background: var(--red); }
+
+  /* PRINT / PDF PREVIEW */
+  .pdf-preview { background: white; border: 1px solid var(--border); border-radius: var(--radius); padding: 32px; margin-top: 20px; font-size: 12px; }
+  .pdf-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 2px solid var(--blue-dark); }
+  .pdf-company { font-size: 18px; font-weight: 700; color: var(--blue-dark); }
+  .pdf-quo-info { text-align: right; font-size: 12px; }
+  .pdf-quo-num { font-size: 16px; font-weight: 600; color: var(--blue); }
+  .pdf-section-title { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); margin: 16px 0 8px; }
+  .pdf-table th { background: var(--blue-dark); color: white; padding: 8px 10px; font-size: 11px; }
+  .pdf-table td { padding: 7px 10px; border-bottom: 1px solid var(--border); }
+  .pdf-total { text-align: right; margin-top: 12px; }
+  .pdf-total-row { display: flex; justify-content: flex-end; gap: 40px; padding: 4px 0; font-size: 13px; }
+  .pdf-total-final { font-size: 16px; font-weight: 700; color: var(--blue-dark); border-top: 2px solid var(--blue-dark); padding-top: 8px; margin-top: 4px; }
+
+  @media (max-width: 768px) {
+    .sidebar { display: none; }
+    .metrics { grid-template-columns: repeat(2, 1fr); }
+    .form-row, .form-row-3 { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="sidebar-logo">
+      <div class="name">⚡ SPARTAAN</div>
+      <div class="sub">SANY Parts Automation</div>
+    </div>
+    <nav>
+      <div class="nav-item active" onclick="showPage('dashboard')">
+        <span class="nav-icon">📊</span> Dashboard
+      </div>
+      <div class="nav-item" onclick="showPage('pm-calc')">
+        <span class="nav-icon">🔧</span> PM Calculator
+      </div>
+      <div class="nav-item" onclick="showPage('quotation')">
+        <span class="nav-icon">📋</span> Buat Quotation
+      </div>
+      <div class="nav-item" onclick="showPage('part-finder')">
+        <span class="nav-icon">🔍</span> Part Finder
+      </div>
+      <div class="nav-item" onclick="showPage('history')">
+        <span class="nav-icon">📁</span> Riwayat Quotation
+      </div>
+    </nav>
+    <div class="sidebar-bottom">v1.0 · SPARTAAN © 2025</div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main">
+    <!-- DASHBOARD -->
+    <div id="page-dashboard" class="page active">
+      <div class="topbar">
+        <div>
+          <div class="topbar-title">Dashboard</div>
+          <div class="topbar-sub">Overview inventori & revenue SANY Parts</div>
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="showPage('quotation')">+ Buat Quotation</button>
+      </div>
+      <div class="content">
+        <div class="metrics">
+          <div class="metric">
+            <div class="metric-label">Total Parts Aktif</div>
+            <div class="metric-val" style="color:var(--blue)">445</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">Model Unit SANY</div>
+            <div class="metric-val">6</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">Stok Kosong</div>
+            <div class="metric-val" style="color:var(--red)">160</div>
+          </div>
+          <div class="metric">
+            <div class="metric-label">Quotation Tersimpan</div>
+            <div class="metric-val" id="dash-quot-count" style="color:var(--teal)">-</div>
+          </div>
+        </div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px;">
+          <div class="card">
+            <div class="card-title">Paket PM per Unit</div>
+            <div id="pm-summary-table"></div>
+          </div>
+          <div class="card">
+            <div class="card-title">Revenue Potensial per Tier</div>
+            <div id="tier-chart"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Quotation Terbaru</div>
+          <div id="recent-quotations"><p style="color:var(--text-hint);font-size:13px;padding:12px 0;">Belum ada quotation. <a href="#" onclick="showPage('quotation')" style="color:var(--blue)">Buat sekarang →</a></p></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PM CALCULATOR -->
+    <div id="page-pm-calc" class="page">
+      <div class="topbar">
+        <div>
+          <div class="topbar-title">PM Calculator</div>
+          <div class="topbar-sub">Hitung paket maintenance berdasarkan unit & interval</div>
+        </div>
+      </div>
+      <div class="content">
+        <div style="display:grid;grid-template-columns:300px 1fr;gap:20px;">
+          <!-- Left: selector -->
+          <div>
+            <div class="card">
+              <div class="card-title">Pilih Unit & Interval</div>
+              <div class="form-group" style="margin-bottom:14px;">
+                <label>Model Unit</label>
+                <select id="calc-unit" onchange="calcUpdateIntervals()">
+                  <option value="">-- Pilih Unit --</option>
+                  <option>SANY SKT80S</option>
+                  <option>SANY SKT90S</option>
+                  <option>SANY SKT105S</option>
+                  <option>SANY SRT95C</option>
+                  <option>SANY SYZ326</option>
+                  <option>SANY SYZ440C</option>
+                </select>
+              </div>
+              <div class="form-group" style="margin-bottom:14px;">
+                <label>Interval PM</label>
+                <select id="calc-interval" onchange="calcShowParts()">
+                  <option value="">-- Pilih Interval --</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label>Jumlah Unit (multiplier)</label>
+                <input type="number" id="calc-qty" value="1" min="1" max="50" onchange="calcShowParts()">
+              </div>
+            </div>
+
+            <div class="card" style="margin-top:14px;" id="calc-summary-card" style="display:none;">
+              <div class="card-title">Ringkasan</div>
+              <div id="calc-summary"></div>
+            </div>
+          </div>
+
+          <!-- Right: parts list -->
+          <div class="card">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
+              <div class="card-title" style="margin-bottom:0;">Daftar Parts</div>
+              <div style="display:flex;gap:8px;" id="calc-actions" style="display:none;">
+                <button class="btn btn-secondary btn-sm" onclick="calcToQuotation()">📋 Buat Quotation</button>
+              </div>
+            </div>
+            <div id="calc-parts-table"><p style="color:var(--text-hint);padding:20px 0;text-align:center;">Pilih unit dan interval PM untuk melihat daftar parts</p></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- QUOTATION BUILDER -->
+    <div id="page-quotation" class="page">
+      <div class="topbar">
+        <div>
+          <div class="topbar-title">Buat Quotation</div>
+          <div class="topbar-sub">Generate quotation profesional dalam hitungan detik</div>
+        </div>
+      </div>
+      <div class="content">
+        <div class="steps-bar">
+          <div class="step-item">
+            <div class="step-circle active" id="step1-circle">1</div>
+            <div class="step-label active" id="step1-label">Data Customer</div>
+          </div>
+          <div class="step-line"></div>
+          <div class="step-item">
+            <div class="step-circle" id="step2-circle">2</div>
+            <div class="step-label" id="step2-label">Pilih PM Package</div>
+          </div>
+          <div class="step-line"></div>
+          <div class="step-item">
+            <div class="step-circle" id="step3-circle">3</div>
+            <div class="step-label" id="step3-label">Review & Generate</div>
+          </div>
+        </div>
+
+        <!-- Step 1: Customer Data -->
+        <div id="quot-step1" class="card">
+          <div class="card-title">Data Customer & Unit</div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Nama Customer *</label>
+              <input type="text" id="cust-name" placeholder="Nama lengkap / PIC">
+            </div>
+            <div class="form-group">
+              <label>Nama Perusahaan</label>
+              <input type="text" id="cust-company" placeholder="PT / CV / UD ...">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Email</label>
+              <input type="email" id="cust-email" placeholder="email@perusahaan.com">
+            </div>
+            <div class="form-group">
+              <label>No. Telepon / WA</label>
+              <input type="text" id="cust-phone" placeholder="08xx-xxxx-xxxx">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Model Unit SANY *</label>
+              <select id="quot-unit" onchange="quotUpdateIntervals()">
+                <option value="">-- Pilih Unit --</option>
+                <option>SANY SKT80S</option>
+                <option>SANY SKT90S</option>
+                <option>SANY SKT105S</option>
+                <option>SANY SRT95C</option>
+                <option>SANY SYZ326</option>
+                <option>SANY SYZ440C</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>No. Seri Unit</label>
+              <input type="text" id="quot-serial" placeholder="SN: 2024XXXXXXX">
+            </div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Jam Operasi Saat Ini</label>
+              <input type="number" id="cust-hours" placeholder="mis. 480 jam">
+            </div>
+            <div class="form-group">
+              <label>Tanggal Quotation</label>
+              <input type="date" id="quot-date">
+            </div>
+          </div>
+          <div style="margin-top:8px;">
+            <button class="btn btn-primary" onclick="quotStep2()">Lanjut: Pilih PM Package →</button>
+          </div>
+        </div>
+
+        <!-- Step 2: PM Package -->
+        <div id="quot-step2" class="card" style="display:none;">
+          <div class="card-title">Pilih Paket PM</div>
+          <div id="pm-packages-grid"></div>
+          <div id="pm-parts-detail" style="margin-top:20px;display:none;">
+            <div style="font-size:13px;font-weight:500;margin-bottom:10px;" id="pm-detail-title"></div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>#</th><th>Part Number</th><th>Deskripsi</th><th>Qty</th><th>HJ (excl. PPN)</th><th>HJ (incl. PPN)</th><th>Tier</th><th>Stok</th></tr></thead>
+                <tbody id="pm-parts-tbody"></tbody>
+              </table>
+            </div>
+            <div class="summary-box" id="pm-detail-summary"></div>
+            <div style="display:flex;gap:10px;margin-top:16px;">
+              <button class="btn btn-secondary" onclick="document.getElementById('pm-parts-detail').style.display='none'">← Kembali</button>
+              <button class="btn btn-primary" onclick="quotStep3()">Lanjut: Preview & Generate →</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 3: Preview & Generate -->
+        <div id="quot-step3" style="display:none;">
+          <div class="card" style="margin-bottom:16px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <div class="card-title" style="margin-bottom:0;">Preview Quotation</div>
+              <div style="display:flex;gap:8px;">
+                <button class="btn btn-secondary btn-sm" onclick="quotStep2Back()">← Ubah</button>
+                <button class="btn btn-success" onclick="saveAndDownloadPDF()">💾 Simpan & Download PDF</button>
+              </div>
+            </div>
+          </div>
+          <div class="pdf-preview" id="quot-preview"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PART FINDER -->
+    <div id="page-part-finder" class="page">
+      <div class="topbar">
+        <div>
+          <div class="topbar-title">Part Finder</div>
+          <div class="topbar-sub">Cari part berdasarkan nomor, nama, atau model unit</div>
+        </div>
+      </div>
+      <div class="content">
+        <div class="card" style="margin-bottom:16px;">
+          <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;">
+            <div class="form-group" style="flex:1;min-width:200px;">
+              <label>Cari Part</label>
+              <div class="search-wrap">
+                <span class="search-icon">🔍</span>
+                <input type="text" id="pf-search" placeholder="No. part, nama, deskripsi..." oninput="pfSearch()">
+              </div>
+            </div>
+            <div class="form-group" style="min-width:160px;">
+              <label>Filter Unit</label>
+              <select id="pf-unit" onchange="pfSearch()">
+                <option value="">Semua Unit</option>
+                <option>SANY SKT80S</option>
+                <option>SANY SKT90S</option>
+                <option>SANY SKT105S</option>
+                <option>SANY SRT95C</option>
+                <option>SANY SYZ326</option>
+                <option>SANY SYZ440C</option>
+              </select>
+            </div>
+            <div class="form-group" style="min-width:140px;">
+              <label>Filter Tier</label>
+              <select id="pf-tier" onchange="pfSearch()">
+                <option value="">Semua Tier</option>
+                <option>Tier 1 – Consumable</option>
+                <option>Tier 2 – Mid-range</option>
+                <option>Tier 3 – Assembly</option>
+                <option>Tier 4 – Major Assy</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div id="pf-stats" style="font-size:12px;color:var(--text-muted);margin-bottom:12px;"></div>
+        <div id="pf-results" class="part-grid"></div>
+      </div>
+    </div>
+
+    <!-- HISTORY -->
+    <div id="page-history" class="page">
+      <div class="topbar">
+        <div>
+          <div class="topbar-title">Riwayat Quotation</div>
+          <div class="topbar-sub">Semua quotation yang tersimpan di database</div>
+        </div>
+      </div>
+      <div class="content">
+        <div class="card">
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>No. Quotation</th><th>Customer</th><th>Unit</th><th>PM Interval</th><th>Total HJ</th><th>Status</th><th>Tanggal</th><th>Aksi</th></tr></thead>
+              <tbody id="history-tbody"><tr><td colspan="8" style="text-align:center;color:var(--text-hint);padding:24px;">Memuat data...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ═══ SUPABASE ═══
+const SUPABASE_URL = "https://bntgvbmwqcmmygzsllji.supabase.co";
+const SUPABASE_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJudGd2Ym13cWNtbXlnenNsbGppIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA5NDg5MjksImV4cCI6MjA5NjUyNDkyOX0.xjVFcE8B3ft4aLX5O4HmBDa2fGetqtIwwuXA0z__8c4";
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON);
+
+// ═══ PARTS DATA (embedded) ═══
+</script>
+<script src="src/partsData.js"></script>
+<script>
+// Build flat parts array
+const ALL_PARTS = [];
+for (const [key, parts] of Object.entries(PARTS_DATA)) {
+  const [unit, interval] = key.split('||');
+  parts.forEach(p => ALL_PARTS.push({...p, unit, interval_raw: interval,
+    interval: key.split('||')[1]}));
+}
+
+// ═══ NAVIGATION ═══
+function showPage(id) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + id).classList.add('active');
+  const navMap = {'dashboard':0,'pm-calc':1,'quotation':2,'part-finder':3,'history':4};
+  document.querySelectorAll('.nav-item')[navMap[id]]?.classList.add('active');
+  if (id === 'dashboard') loadDashboard();
+  if (id === 'history') loadHistory();
+  if (id === 'part-finder') pfInit();
+}
+
+// ═══ TOAST ═══
+function toast(msg, type='') {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.className = 'toast show ' + type;
+  setTimeout(() => t.className = 'toast', 2800);
+}
+
+// ═══ FORMAT ═══
+function fmt(n) { return 'Rp ' + Math.round(n).toLocaleString('id-ID'); }
+function fmtNum(n) { return Math.round(n).toLocaleString('id-ID'); }
+
+// ═══ DASHBOARD ═══
+function loadDashboard() {
+  // PM Summary
+  const units = ['SANY SKT80S','SANY SKT90S','SANY SKT105S','SANY SRT95C','SANY SYZ326','SANY SYZ440C'];
+  const intervals = ['250 Jam','500 Jam','1000 Jam','2000 Jam'];
+  let html = '<table><thead><tr><th>Unit</th>';
+  intervals.forEach(i => html += `<th>${i}</th>`);
+  html += '</tr></thead><tbody>';
+  units.forEach(u => {
+    const short = u.replace('SANY ','');
+    html += `<tr><td><b>${short}</b></td>`;
+    intervals.forEach(iv => {
+      const key = `${u}||${iv}`;
+      const parts = PARTS_DATA[key] || [];
+      const total = parts.reduce((s,p) => s + p.hj * p.qty, 0);
+      if (parts.length > 0) html += `<td><span class="badge badge-blue">${parts.length} parts</span><br><small style="color:var(--text-muted)">${fmt(total).replace('Rp ','Rp')}</small></td>`;
+      else html += `<td style="color:var(--text-hint)">—</td>`;
+    });
+    html += '</tr>';
+  });
+  html += '</tbody></table>';
+  document.getElementById('pm-summary-table').innerHTML = html;
+
+  // Tier revenue
+  const tierData = {};
+  ALL_PARTS.forEach(p => {
+    const t = p.tier || 'Unknown';
+    if (!tierData[t]) tierData[t] = 0;
+    tierData[t] += p.hj;
+  });
+  const tierColors = {'Tier 1 – Consumable':'var(--teal)','Tier 2 – Mid-range':'var(--blue)','Tier 3 – Assembly':'var(--amber)','Tier 4 – Major Assy':'var(--red)'};
+  const maxVal = Math.max(...Object.values(tierData));
+  let tierHtml = '';
+  Object.entries(tierData).sort((a,b) => b[1]-a[1]).forEach(([t,v]) => {
+    const pct = Math.round(v/maxVal*100);
+    const color = tierColors[t] || 'var(--gray)';
+    tierHtml += `<div style="margin-bottom:10px;">
+      <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:3px;">
+        <span>${t}</span><span style="font-weight:500">${fmt(v)}</span>
+      </div>
+      <div style="background:var(--gray-light);border-radius:4px;height:8px;">
+        <div style="background:${color};height:8px;border-radius:4px;width:${pct}%;transition:width 0.5s;"></div>
+      </div>
+    </div>`;
+  });
+  document.getElementById('tier-chart').innerHTML = tierHtml;
+
+  // Load quotation count
+  sb.from('quotations').select('count', {count:'exact',head:true}).then(({count}) => {
+    document.getElementById('dash-quot-count').textContent = count || 0;
+  });
+
+  // Recent quotations
+  sb.from('quotations').select('*').order('created_at', {ascending:false}).limit(5).then(({data}) => {
+    if (!data || data.length === 0) return;
+    let h = '<table><thead><tr><th>No. Quotation</th><th>Customer</th><th>Unit</th><th>Total</th><th>Status</th></tr></thead><tbody>';
+    data.forEach(q => {
+      h += `<tr><td><b>${q.quotation_number}</b></td><td>${q.customer_name}</td><td>${q.unit_model}</td><td>${fmt(q.subtotal_hj_ppn)}</td><td><span class="badge badge-blue">${q.status}</span></td></tr>`;
+    });
+    h += '</tbody></table>';
+    document.getElementById('recent-quotations').innerHTML = h;
+  });
+}
+
+// ═══ PM CALCULATOR ═══
+function calcUpdateIntervals() {
+  const unit = document.getElementById('calc-unit').value;
+  const sel = document.getElementById('calc-interval');
+  sel.innerHTML = '<option value="">-- Pilih Interval --</option>';
+  if (!unit) return;
+  const intervals = ['250 Jam','500 Jam','1000 Jam','2000 Jam','Insidentil'];
+  intervals.forEach(iv => {
+    const key = `${unit}||${iv}`;
+    if (PARTS_DATA[key]) {
+      const parts = PARTS_DATA[key];
+      const total = parts.reduce((s,p) => s + p.hj * p.qty, 0);
+      sel.innerHTML += `<option value="${iv}">${iv} (${parts.length} parts · ${fmt(total)})</option>`;
+    }
+  });
+}
+
+function calcShowParts() {
+  const unit = document.getElementById('calc-unit').value;
+  const interval = document.getElementById('calc-interval').value;
+  const qty = parseInt(document.getElementById('calc-qty').value) || 1;
+  if (!unit || !interval) return;
+  const key = `${unit}||${interval}`;
+  const parts = PARTS_DATA[key] || [];
+  if (!parts.length) { document.getElementById('calc-parts-table').innerHTML = '<p style="color:var(--text-hint);padding:20px 0;text-align:center;">Tidak ada data untuk kombinasi ini</p>'; return; }
+
+  let totalHPP = 0, totalHJ = 0, totalHJP = 0;
+  let html = '<table><thead><tr><th>#</th><th>Part Number</th><th>Deskripsi</th><th>Qty</th><th>HPP</th><th>HJ excl.</th><th>HJ incl. PPN</th><th>Tier</th><th>Stok</th></tr></thead><tbody>';
+  parts.forEach((p, i) => {
+    const qtyTotal = p.qty * qty;
+    totalHPP += p.hpp * qtyTotal;
+    totalHJ += p.hj * qtyTotal;
+    totalHJP += p.hjp * qtyTotal;
+    const stokBadge = p.stok > 0 ? `<span class="badge badge-green">${p.stok}</span>` : `<span class="badge badge-red">0</span>`;
+    html += `<tr>
+      <td>${i+1}</td>
+      <td><code style="font-size:11px;background:var(--gray-light);padding:1px 5px;border-radius:3px;">${p.pn}</code></td>
+      <td>${p.desc}${p.note ? `<br><small style="color:var(--text-hint)">${p.note}</small>` : ''}</td>
+      <td><b>${qtyTotal}</b></td>
+      <td style="color:var(--text-muted)">${fmt(p.hpp * qtyTotal)}</td>
+      <td><b>${fmt(p.hj * qtyTotal)}</b></td>
+      <td>${fmt(p.hjp * qtyTotal)}</td>
+      <td><span class="badge ${p.tier.includes('Consumable')?'badge-teal':p.tier.includes('Mid')?'badge-blue':p.tier.includes('Assembly')?'badge-amber':'badge-red'}">${p.tier.split('–')[0].trim()}</span></td>
+      <td>${stokBadge}</td>
+    </tr>`;
+  });
+  html += '</tbody></table>';
+  document.getElementById('calc-parts-table').innerHTML = html;
+  document.getElementById('calc-actions').style.display = 'flex';
+
+  const margin = totalHJ - totalHPP;
+  const marginPct = totalHJ > 0 ? (margin/totalHJ*100).toFixed(1) : 0;
+  document.getElementById('calc-summary').innerHTML = `
+    <div style="display:flex;flex-direction:column;gap:6px;font-size:13px;">
+      <div style="display:flex;justify-content:space-between;"><span style="color:var(--text-muted)">Parts</span><b>${parts.length} items × ${qty} unit</b></div>
+      <div style="display:flex;justify-content:space-between;"><span style="color:var(--text-muted)">Total HPP</span><span>${fmt(totalHPP)}</span></div>
+      <div style="display:flex;justify-content:space-between;"><span style="color:var(--text-muted)">Total HJ excl.</span><b style="color:var(--blue)">${fmt(totalHJ)}</b></div>
+      <div style="display:flex;justify-content:space-between;"><span style="color:var(--text-muted)">Total HJ incl.</span><b>${fmt(totalHJP)}</b></div>
+      <div style="background:var(--green-light);border-radius:6px;padding:8px;margin-top:4px;display:flex;justify-content:space-between;">
+        <span style="color:var(--green)">Margin</span>
+        <b style="color:var(--green)">${fmt(margin)} (${marginPct}%)</b>
+      </div>
+    </div>`;
+  document.getElementById('calc-summary-card').style.display = 'block';
+}
+
+function calcToQuotation() {
+  const unit = document.getElementById('calc-unit').value;
+  const interval = document.getElementById('calc-interval').value;
+  if (!unit || !interval) return;
+  document.getElementById('quot-unit').value = unit;
+  quotUpdateIntervals();
+  showPage('quotation');
+  setTimeout(() => selectPMPackage(interval), 300);
+}
+
+// ═══ QUOTATION ═══
+let selectedInterval = null;
+let quotData = {};
+
+function quotStep2() {
+  const name = document.getElementById('cust-name').value.trim();
+  const unit = document.getElementById('quot-unit').value;
+  if (!name) { toast('Nama customer wajib diisi', 'error'); return; }
+  if (!unit) { toast('Pilih model unit', 'error'); return; }
+
+  quotData = {
+    customer_name: name,
+    customer_company: document.getElementById('cust-company').value,
+    customer_email: document.getElementById('cust-email').value,
+    customer_phone: document.getElementById('cust-phone').value,
+    unit_model: unit,
+    unit_serial: document.getElementById('quot-serial').value,
+    date: document.getElementById('quot-date').value || new Date().toISOString().split('T')[0]
+  };
+
+  document.getElementById('quot-step1').style.display = 'none';
+  document.getElementById('quot-step2').style.display = 'block';
+  document.getElementById('step1-circle').className = 'step-circle done';
+  document.getElementById('step2-circle').className = 'step-circle active';
+  document.getElementById('step2-label').className = 'step-label active';
+
+  renderPMPackages(unit);
+}
+
+function quotUpdateIntervals() {}
+
+function renderPMPackages(unit) {
+  const intervals = ['250 Jam','500 Jam','1000 Jam','2000 Jam','Insidentil'];
+  let html = '<div class="pm-selector">';
+  intervals.forEach(iv => {
+    const key = `${unit}||${iv}`;
+    const parts = PARTS_DATA[key];
+    if (parts) {
+      const totalHJ = parts.reduce((s,p) => s + p.hj * p.qty, 0);
+      const totalHJP = parts.reduce((s,p) => s + p.hjp * p.qty, 0);
+      html += `<div class="pm-btn" id="pm-btn-${iv.replace(' ','_')}" onclick="selectPMPackage('${iv}')">
+        <div class="label">${iv}</div>
+        <div class="count">${parts.length} parts</div>
+        <div class="value">${fmt(totalHJ)}</div>
+        <div style="font-size:10px;color:var(--text-hint)">incl. PPN: ${fmt(totalHJP)}</div>
+      </div>`;
+    }
+  });
+  html += '</div>';
+  document.getElementById('pm-packages-grid').innerHTML = html;
+}
+
+function selectPMPackage(interval) {
+  selectedInterval = interval;
+  document.querySelectorAll('.pm-btn').forEach(b => b.classList.remove('selected'));
+  const btnId = 'pm-btn-' + interval.replace(' ','_');
+  const btn = document.getElementById(btnId);
+  if (btn) btn.classList.add('selected');
+
+  const unit = quotData.unit_model;
+  const key = `${unit}||${interval}`;
+  const parts = PARTS_DATA[key] || [];
+
+  let totalHPP = 0, totalHJ = 0, totalHJP = 0;
+  let rows = '';
+  parts.forEach((p, i) => {
+    totalHPP += p.hpp * p.qty;
+    totalHJ += p.hj * p.qty;
+    totalHJP += p.hjp * p.qty;
+    const stok = p.stok > 0 ? `<span class="badge badge-green">${p.stok}</span>` : `<span class="badge badge-red">0</span>`;
+    rows += `<tr>
+      <td>${i+1}</td>
+      <td><code style="font-size:11px">${p.pn}</code></td>
+      <td>${p.desc}${p.note?`<br><small style="color:var(--text-hint)">${p.note}</small>`:''}</td>
+      <td>${p.qty}</td>
+      <td>${fmt(p.hj * p.qty)}</td>
+      <td>${fmt(p.hjp * p.qty)}</td>
+      <td><span class="badge badge-blue" style="font-size:10px">${p.tier.split('–')[0].trim()}</span></td>
+      <td>${stok}</td>
+    </tr>`;
+  });
+  document.getElementById('pm-parts-tbody').innerHTML = rows;
+  document.getElementById('pm-detail-title').textContent = `Paket PM ${interval} — ${unit} (${parts.length} parts)`;
+
+  const margin = totalHJ - totalHPP;
+  document.getElementById('pm-detail-summary').innerHTML = `
+    <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;">
+      <div><div style="font-size:11px;opacity:0.7;">Subtotal HPP</div><div style="font-size:16px;font-weight:500;">${fmt(totalHPP)}</div></div>
+      <div><div style="font-size:11px;opacity:0.7;">Subtotal HJ excl. PPN</div><div style="font-size:16px;font-weight:500;">${fmt(totalHJ)}</div></div>
+      <div><div style="font-size:11px;opacity:0.7;">Subtotal HJ incl. PPN (11%)</div><div style="font-size:20px;font-weight:600;">${fmt(totalHJP)}</div></div>
+      <div style="background:rgba(255,255,255,0.15);border-radius:6px;padding:8px 14px;"><div style="font-size:11px;opacity:0.7;">Margin</div><div style="font-size:16px;font-weight:500;color:#9FE1CB;">${fmt(margin)} (${(margin/totalHJ*100).toFixed(1)}%)</div></div>
+    </div>`;
+
+  quotData.parts = parts;
+  quotData.pm_interval = interval;
+  quotData.subtotal_hpp = totalHPP;
+  quotData.subtotal_hj = totalHJ;
+  quotData.subtotal_hj_ppn = totalHJP;
+  quotData.margin_rp = margin;
+
+  document.getElementById('pm-parts-detail').style.display = 'block';
+}
+
+function quotStep3() {
+  if (!selectedInterval) { toast('Pilih paket PM terlebih dahulu', 'error'); return; }
+  document.getElementById('quot-step2').style.display = 'none';
+  document.getElementById('quot-step3').style.display = 'block';
+  document.getElementById('step2-circle').className = 'step-circle done';
+  document.getElementById('step3-circle').className = 'step-circle active';
+  document.getElementById('step3-label').className = 'step-label active';
+
+  const qNum = 'SPRT-' + new Date().getFullYear() + '-' + String(Date.now()).slice(-5);
+  quotData.quotation_number = qNum;
+
+  renderPDFPreview();
+}
+
+function quotStep2Back() {
+  document.getElementById('quot-step3').style.display = 'none';
+  document.getElementById('quot-step2').style.display = 'block';
+  document.getElementById('step3-circle').className = 'step-circle';
+  document.getElementById('step3-label').className = 'step-label';
+  document.getElementById('step2-circle').className = 'step-circle active';
+}
+
+function renderPDFPreview() {
+  const d = quotData;
+  const validDate = new Date(d.date);
+  validDate.setDate(validDate.getDate() + 30);
+
+  let partsRows = '';
+  (d.parts || []).forEach((p, i) => {
+    partsRows += `<tr>
+      <td>${i+1}</td>
+      <td style="font-family:monospace;font-size:11px">${p.pn}</td>
+      <td>${p.desc}${p.note ? ` — <em style="color:#999">${p.note}</em>` : ''}</td>
+      <td style="text-align:center">${p.qty}</td>
+      <td style="text-align:right">${fmt(p.hj)}</td>
+      <td style="text-align:right;font-weight:500">${fmt(p.hj * p.qty)}</td>
+    </tr>`;
+  });
+
+  document.getElementById('quot-preview').innerHTML = `
+    <div class="pdf-header">
+      <div>
+        <div class="pdf-company">PT Orenzasia Design</div>
+        <div style="font-size:12px;color:#666;margin-top:4px;">Jakarta, Indonesia</div>
+        <div style="font-size:12px;color:#666;">parts@orenzasia.co.id</div>
+      </div>
+      <div class="pdf-quo-info">
+        <div class="pdf-quo-num">${d.quotation_number}</div>
+        <div>Tanggal: ${d.date}</div>
+        <div>Berlaku s/d: ${validDate.toISOString().split('T')[0]}</div>
+        <div style="margin-top:6px;background:var(--blue-light);color:var(--blue);padding:4px 10px;border-radius:4px;font-weight:500;font-size:13px;">PM ${d.pm_interval}</div>
+      </div>
+    </div>
+
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:16px;">
+      <div>
+        <div class="pdf-section-title">Data Customer</div>
+        <table style="font-size:12px;width:100%;">
+          <tr><td style="color:#666;padding:2px 0;width:90px;">Nama</td><td>: <b>${d.customer_name}</b></td></tr>
+          ${d.customer_company ? `<tr><td style="color:#666;padding:2px 0;">Perusahaan</td><td>: ${d.customer_company}</td></tr>` : ''}
+          ${d.customer_phone ? `<tr><td style="color:#666;padding:2px 0;">Telepon</td><td>: ${d.customer_phone}</td></tr>` : ''}
+          ${d.customer_email ? `<tr><td style="color:#666;padding:2px 0;">Email</td><td>: ${d.customer_email}</td></tr>` : ''}
+        </table>
+      </div>
+      <div>
+        <div class="pdf-section-title">Data Unit</div>
+        <table style="font-size:12px;width:100%;">
+          <tr><td style="color:#666;padding:2px 0;width:90px;">Model</td><td>: <b>${d.unit_model}</b></td></tr>
+          ${d.unit_serial ? `<tr><td style="color:#666;padding:2px 0;">No. Seri</td><td>: ${d.unit_serial}</td></tr>` : ''}
+          <tr><td style="color:#666;padding:2px 0;">Paket PM</td><td>: <b>PM ${d.pm_interval}</b></td></tr>
+        </table>
+      </div>
+    </div>
+
+    <div class="pdf-section-title">Daftar Parts & Komponen</div>
+    <table class="pdf-table" style="width:100%;font-size:12px;">
+      <thead><tr><th>#</th><th>Part Number</th><th>Deskripsi</th><th style="text-align:center">Qty</th><th style="text-align:right">Harga Satuan</th><th style="text-align:right">Total</th></tr></thead>
+      <tbody>${partsRows}</tbody>
+    </table>
+
+    <div class="pdf-total">
+      <div class="pdf-total-row"><span style="color:#666">Subtotal (excl. PPN)</span><span>${fmt(d.subtotal_hj)}</span></div>
+      <div class="pdf-total-row"><span style="color:#666">PPN 11%</span><span>${fmt(d.subtotal_hj_ppn - d.subtotal_hj)}</span></div>
+      <div class="pdf-total-row pdf-total-final"><span>TOTAL (incl. PPN)</span><span style="color:var(--blue-dark)">${fmt(d.subtotal_hj_ppn)}</span></div>
+    </div>
+
+    <div style="margin-top:24px;padding-top:16px;border-top:1px solid #eee;font-size:11px;color:#999;">
+      <p>Quotation ini berlaku 30 hari sejak tanggal terbit. Harga belum termasuk ongkos kirim dan biaya jasa pemasangan.</p>
+      <p style="margin-top:4px;">Untuk konfirmasi order atau pertanyaan, hubungi tim kami di parts@orenzasia.co.id</p>
+    </div>`;
+}
+
+async function saveAndDownloadPDF() {
+  const d = quotData;
+  // Save to Supabase
+  const {error} = await sb.from('quotations').insert({
+    quotation_number: d.quotation_number,
+    customer_name: d.customer_name,
+    customer_company: d.customer_company || '',
+    customer_email: d.customer_email || '',
+    customer_phone: d.customer_phone || '',
+    unit_model: d.unit_model,
+    unit_serial: d.unit_serial || '',
+    pm_interval: d.pm_interval,
+    parts_json: d.parts,
+    subtotal_hpp: d.subtotal_hpp,
+    subtotal_hj: d.subtotal_hj,
+    subtotal_hj_ppn: d.subtotal_hj_ppn,
+    margin_rp: d.margin_rp,
+    status: 'sent',
+    valid_until: new Date(new Date(d.date).getTime() + 30*24*60*60*1000).toISOString().split('T')[0]
+  });
+  if (error) console.warn('Supabase save error:', error.message);
+  else toast('Quotation tersimpan di database', 'success');
+
+  // Generate PDF
+  downloadQuotationPDF(d);
+}
+
+function downloadQuotationPDF(d) {
+  const {jsPDF} = window.jspdf;
+  const doc = new jsPDF({orientation:'portrait', unit:'mm', format:'a4'});
+  const W = 210, ML = 15, MR = 195;
+
+  // Header
+  doc.setFillColor(4, 44, 83);
+  doc.rect(0, 0, W, 28, 'F');
+  doc.setTextColor(255,255,255);
+  doc.setFontSize(16); doc.setFont(undefined,'bold');
+  doc.text('PT ORENZASIA DESIGN', ML, 12);
+  doc.setFontSize(9); doc.setFont(undefined,'normal');
+  doc.text('SANY Parts & Service · Jakarta, Indonesia', ML, 18);
+  doc.setFontSize(14); doc.setFont(undefined,'bold');
+  doc.text(d.quotation_number, MR, 12, {align:'right'});
+  doc.setFontSize(9); doc.setFont(undefined,'normal');
+  doc.text('PM ' + d.pm_interval, MR, 18, {align:'right'});
+  doc.text('Tgl: ' + d.date, MR, 23, {align:'right'});
+
+  // Customer & Unit info
+  let y = 36;
+  doc.setTextColor(0,0,0);
+  doc.setFontSize(9); doc.setFont(undefined,'bold');
+  doc.text('DATA CUSTOMER', ML, y);
+  doc.text('DATA UNIT', 110, y);
+  y += 5;
+  doc.setFont(undefined,'normal');
+  doc.setFontSize(9);
+  const custLines = [
+    ['Nama', d.customer_name],
+    d.customer_company ? ['Perusahaan', d.customer_company] : null,
+    d.customer_phone ? ['Telepon', d.customer_phone] : null,
+    d.customer_email ? ['Email', d.customer_email] : null,
+  ].filter(Boolean);
+  custLines.forEach(([k,v]) => {
+    doc.setTextColor(100,100,100); doc.text(k + ' :', ML, y);
+    doc.setTextColor(0,0,0); doc.setFont(undefined,'bold');
+    doc.text(v, ML+30, y);
+    doc.setFont(undefined,'normal');
+    y += 5;
+  });
+  y = 41;
+  doc.text('Model', 110, y); doc.setFont(undefined,'bold');
+  doc.text(d.unit_model, 135, y); doc.setFont(undefined,'normal'); y+=5;
+  if (d.unit_serial) { doc.text('No. Seri', 110, y); doc.setFont(undefined,'bold'); doc.text(d.unit_serial, 135, y); doc.setFont(undefined,'normal'); y+=5; }
+
+  // Parts table
+  y = Math.max(y, 65);
+  doc.setFillColor(4, 44, 83);
+  doc.rect(ML, y, MR-ML, 6, 'F');
+  doc.setTextColor(255,255,255); doc.setFontSize(8); doc.setFont(undefined,'bold');
+  doc.text('#', ML+2, y+4);
+  doc.text('Part Number', ML+8, y+4);
+  doc.text('Deskripsi', ML+45, y+4);
+  doc.text('Qty', ML+130, y+4);
+  doc.text('Harga', ML+140, y+4);
+  doc.text('Total', MR-2, y+4, {align:'right'});
+  y += 8;
+
+  doc.setTextColor(0,0,0); doc.setFont(undefined,'normal');
+  (d.parts||[]).forEach((p, i) => {
+    if (y > 270) { doc.addPage(); y = 20; }
+    if (i % 2 === 0) { doc.setFillColor(247,246,243); doc.rect(ML, y-3, MR-ML, 7, 'F'); }
+    doc.setFontSize(7.5);
+    doc.text(String(i+1), ML+2, y+1);
+    doc.text(p.pn, ML+8, y+1);
+    const descTrunc = p.desc.length > 42 ? p.desc.slice(0,42)+'...' : p.desc;
+    doc.text(descTrunc, ML+45, y+1);
+    doc.text(String(p.qty), ML+132, y+1);
+    doc.text(Math.round(p.hj).toLocaleString('id-ID'), ML+140, y+1);
+    doc.text(Math.round(p.hj*p.qty).toLocaleString('id-ID'), MR-2, y+1, {align:'right'});
+    y += 7;
+  });
+
+  // Totals
+  y += 4;
+  doc.setDrawColor(200,200,200); doc.line(ML, y, MR, y); y += 5;
+  doc.setFontSize(9);
+  [[`Subtotal excl. PPN`, fmt(d.subtotal_hj)],
+   [`PPN 11%`, fmt(d.subtotal_hj_ppn - d.subtotal_hj)],
+   [`TOTAL incl. PPN`, fmt(d.subtotal_hj_ppn)]].forEach(([k,v], i) => {
+    if (i === 2) { doc.setFont(undefined,'bold'); doc.setFontSize(11); }
+    doc.text(k, MR-60, y);
+    doc.text(v, MR-2, y, {align:'right'});
+    y += 7;
+  });
+
+  // Footer
+  doc.setFontSize(8); doc.setFont(undefined,'normal'); doc.setTextColor(150,150,150);
+  doc.text('Berlaku 30 hari · Belum termasuk ongkir & biaya jasa · parts@orenzasia.co.id', W/2, 288, {align:'center'});
+
+  doc.save(`Quotation_${d.quotation_number}_${d.unit_model.replace(' ','_')}.pdf`);
+  toast('PDF berhasil didownload', 'success');
+}
+
+// ═══ PART FINDER ═══
+function pfInit() {
+  pfSearch();
+}
+
+function pfSearch() {
+  const q = (document.getElementById('pf-search')?.value || '').toLowerCase();
+  const unitF = document.getElementById('pf-unit')?.value || '';
+  const tierF = document.getElementById('pf-tier')?.value || '';
+
+  let results = ALL_PARTS.filter(p => {
+    const matchQ = !q || p.pn.toLowerCase().includes(q) || p.desc.toLowerCase().includes(q) || (p.note||'').toLowerCase().includes(q);
+    const matchU = !unitF || p.unit === unitF;
+    const matchT = !tierF || p.tier === tierF;
+    return matchQ && matchU && matchT;
+  });
+
+  document.getElementById('pf-stats').textContent = `${results.length} parts ditemukan`;
+
+  const show = results.slice(0, 60);
+  const html = show.map(p => `
+    <div class="part-card">
+      <div class="pn">${p.pn}</div>
+      <div class="pdesc">${p.desc}</div>
+      ${p.note ? `<div style="font-size:11px;color:var(--text-muted);">${p.note}</div>` : ''}
+      <div class="price">${fmt(p.hj)}</div>
+      <div class="pmeta">
+        <span class="badge badge-blue">${p.unit.replace('SANY ','')}</span>
+        <span class="badge badge-amber">${p.interval}</span>
+        ${p.stok > 0 ? `<span class="badge badge-green">Stok: ${p.stok}</span>` : `<span class="badge badge-red">Stok kosong</span>`}
+      </div>
+    </div>`).join('');
+  document.getElementById('pf-results').innerHTML = html || '<p style="color:var(--text-hint);padding:24px;text-align:center;">Tidak ada part yang cocok</p>';
+}
+
+// ═══ HISTORY ═══
+async function loadHistory() {
+  const {data, error} = await sb.from('quotations').select('*').order('created_at', {ascending:false});
+  const tbody = document.getElementById('history-tbody');
+  if (error || !data || data.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--text-hint);padding:24px;">Belum ada quotation tersimpan</td></tr>';
+    return;
+  }
+  tbody.innerHTML = data.map(q => `<tr>
+    <td><b style="color:var(--blue)">${q.quotation_number}</b></td>
+    <td>${q.customer_name}${q.customer_company ? `<br><small style="color:var(--text-hint)">${q.customer_company}</small>` : ''}</td>
+    <td><span class="badge badge-blue">${q.unit_model.replace('SANY ','')}</span></td>
+    <td>${q.pm_interval}</td>
+    <td><b>${fmt(q.subtotal_hj_ppn)}</b></td>
+    <td><span class="badge badge-teal">${q.status}</span></td>
+    <td style="color:var(--text-muted)">${q.created_at?.split('T')[0]}</td>
+    <td><button class="btn btn-secondary btn-sm" onclick="redownloadPDF(${JSON.stringify(q).replace(/"/g,'&quot;')})">PDF</button></td>
+  </tr>`).join('');
+}
+
+function redownloadPDF(q) {
+  const d = {
+    quotation_number: q.quotation_number,
+    customer_name: q.customer_name,
+    customer_company: q.customer_company,
+    customer_email: q.customer_email,
+    customer_phone: q.customer_phone,
+    unit_model: q.unit_model,
+    unit_serial: q.unit_serial,
+    pm_interval: q.pm_interval,
+    parts: q.parts_json,
+    subtotal_hpp: q.subtotal_hpp,
+    subtotal_hj: q.subtotal_hj,
+    subtotal_hj_ppn: q.subtotal_hj_ppn,
+    margin_rp: q.margin_rp,
+    date: q.created_at?.split('T')[0]
+  };
+  downloadQuotationPDF(d);
+}
+
+// ═══ INIT ═══
+document.getElementById('quot-date').value = new Date().toISOString().split('T')[0];
+loadDashboard();
+</script>
+</body>
+</html>
